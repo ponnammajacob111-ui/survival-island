@@ -55,18 +55,22 @@ canvas{display:block;position:fixed;inset:0}
 <div id="clock" class="g">🕗 <span id="ck">08:00</span><br>🧟 <span id="zc">0</span></div>
 <div id="toast" class="g"></div><div id="vig"></div><div id="hurt"></div><button id="qb" class="g" style="position:fixed;top:calc(64px + env(safe-area-inset-top,0px));right:10px;z-index:4;color:#fff;font-size:12px;padding:7px 10px"></button><div id="cross"></div>
 <div id="help" class="g">WASD move · Mouse look · E gather · B build · Space/click attack · 1-6 weapons · L lobby · F eat · G drink</div>
-<div id="btns"><button id="bE">✋</button><button id="bB">🏠</button><button id="bA">🔥</button><button id="bF">🥥</button><button id="bG">💧</button></div>
+<div id="btns"><button id="bE">✋</button><button id="bB">🏠</button><button id="bA">🔥</button><button id="bF">🥥</button><button id="bG">💧</button><button id="bU" style="display:none">▲</button><button id="bD" style="display:none">▼</button></div>
 <div id="ov"><div><div id="hdr"><div id="prof"><span id="av">🦊</span><span><input id="nm" maxlength="12" placeholder="Your name" style="background:#0f1a3a;color:#fff;border:1px solid #5aa0ff88;border-radius:6px;padding:4px 6px;width:110px;font-size:13px;font-weight:700"><small id="xp"></small></span></div><div><b>🛡 Division 4</b><small>(3,000 - 5,000) · 🏆 <span id="tr">0</span></small></div><div id="cur"><span class="w">🪙 <b id="lc">0</b></span><span class="w">💎 <b id="lg">0</b></span></div><button data-p="evs">🌴 FEATURED EVENT<small id="evt"></small></button></div><div id="stage"></div><div id="prg"></div><div id="bar"><button class="lb" data-p="wg">🔧<br>Gear Hub</button><button class="lb sh" data-p="cr">🛒<br>Shop</button><button class="lb ev" data-p="evs">📅<br>Events</button></div><div id="pn" style="display:none"><div id="pnh"><b id="pnt"></b><button data-p="x">✕ Close</button></div><div id="evs"></div><div id="wg"></div><div id="cr"></div></div><div id="cres"></div>
 <p>You’re stranded on a tropical island. Gather wood and stone, build a timber shelter, keep your torch lit and survive the night. Zombies come out after dark.</p>
 <button id="go">▶ START GAME</button></div></div>
 <script>
 /* standalone multiplayer client: same room API the game expects, backed by our own WebSocket server */
 (function(){if(location.protocol==='file:')return;
-const proto=location.protocol==='https:'?'wss':'ws',rn=new URLSearchParams(location.search).get('room')||'public';
+const params=new URLSearchParams(location.search),rn=params.get('room')||'public';
+const configured=params.get('server')||(()=>{try{return localStorage.getItem('si3-server')||''}catch(_){return ''}})();
+const base=configured||((location.protocol==='http:'||location.protocol==='https:')?location.origin:'');
+if(!base){console.warn('Multiplayer server not configured. Add ?server=wss://YOUR_HOST');return;}
+let wsUrl;try{const u=new URL(base);u.protocol=u.protocol==='https:'||u.protocol==='wss:'?'wss:':'ws:';u.pathname='/ws';u.search='room='+encodeURIComponent(rn);u.hash='';wsUrl=u.toString();}catch(_){console.warn('Invalid multiplayer server URL');return;}
 let ws,myId=null,arr=[],hs=[],mine={},dirty=false;
 const shim={presence(p){for(const k in p){if(p[k]===null)delete mine[k];else mine[k]=p[k];}dirty=true;return Promise.resolve();},
 peers(){return arr;},onPeers(fn){hs.push(fn);fn({peers:arr,joined:arr,left:[],updated:[]});return()=>{hs=hs.filter(x=>x!==fn);};}};
-function connect(){ws=new WebSocket(proto+'://'+location.host+'/ws?room='+encodeURIComponent(rn));
+function connect(){ws=new WebSocket(wsUrl);
 ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(_){return;}
 if(m.t==='hello')myId=m.id;
 else if(m.t==='full')alert('This room is full (16 players). Try ?room=other');
@@ -75,14 +79,14 @@ ws.onclose=()=>setTimeout(connect,2000);}
 setInterval(()=>{if(dirty&&ws&&ws.readyState===1){ws.send(JSON.stringify({t:'p',d:mine}));dirty=false;}},80);
 window.__standalone=1;window.claude={use:async n=>n==='room'?shim:null};connect();})();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/MaskPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="lib/CopyShader.js"></script>
+<script src="lib/LuminosityHighPassShader.js"></script>
+<script src="lib/EffectComposer.js"></script>
+<script src="lib/MaskPass.js"></script>
+<script src="lib/RenderPass.js"></script>
+<script src="lib/ShaderPass.js"></script>
+<script src="lib/UnrealBloomPass.js"></script>
 <script>
 (function(){let c;try{c=document.createElement('canvas');c=c.getContext('webgl2')||c.getContext('webgl');}catch(_){}
 if(window.THREE&&c)return;const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#06121c;color:#fff;text-align:center;padding:24px;font-family:sans-serif';
@@ -213,7 +217,7 @@ if('ontouchstart' in window){$('btns').style.display='flex';$('help').style.disp
 $('go').onclick=()=>{if(!SV.story){showStory(true);return;}started=true;equip(SV.eq);if(!window.__s){window.__s=1;setTimeout(()=>toast('Rio: Survive 7 days, then we can build a boat and sail to Bermuda!'),3000);}$('ov').style.display='none';hud();toast('Find wood and stone. Stay alive!');};
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight);if(fx)fx.setSize(innerWidth*R.getPixelRatio(),innerHeight*R.getPixelRatio());});
 // loop
-const sky=new THREE.Color(),dayC=new THREE.Color(0x9fd8f5).convertSRGBToLinear(),nightC=new THREE.Color(0x050b1a).convertSRGBToLinear(),dawnC=new THREE.Color(0xf0a070).convertSRGBToLinear(),tDay=new THREE.Color(0x2f7fd0).convertSRGBToLinear(),tNight=new THREE.Color(0x01030a).convertSRGBToLinear(),clk=new THREE.Clock();
+const skyColor=new THREE.Color(),dayC=new THREE.Color(0x9fd8f5).convertSRGBToLinear(),nightC=new THREE.Color(0x050b1a).convertSRGBToLinear(),dawnC=new THREE.Color(0xf0a070).convertSRGBToLinear(),tDay=new THREE.Color(0x2f7fd0).convertSRGBToLinear(),tNight=new THREE.Color(0x01030a).convertSRGBToLinear(),clk=new THREE.Clock();
 const cRT=new THREE.WebGLCubeRenderTarget(128),cCam=new THREE.CubeCamera(1,1000,cRT),skyS=new THREE.Scene(),dome2=new THREE.Mesh(dome.geometry,dome.material);dome2.frustumCulled=false;skyS.add(dome2);S.environment=cRT.texture;let envT=0;
 let fx=null,hq=false,fpsA=0,fpsN=-3;
 const GR={uniforms:{tDiffuse:{value:null},t:{value:0},ex:{value:1.15}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -249,7 +253,7 @@ const gy=H(P.x,P.z)+1.7+Math.sin(bob)*.06;cam.position.set(P.x,Math.max(gy,1.4),
 // day/night
 const ang=(T-6)/24*Math.PI*2,sh=Math.sin(ang),day=clamp(sh*1.6+.2,0,1);dayV=day;
 sun.position.set(P.x+Math.cos(ang)*90,Math.max(sh,.12)*90,P.z+30);sun.target.position.set(P.x,0,P.z);sun.intensity=2.4*day;hemi.intensity=.12+.4*day;const wm=clamp(1.1-sh*1.4,0,1);sun.color.setRGB(1,1-.28*wm,1-.6*wm);
-sky.copy(nightC).lerp(dayC,day);if(sh>-.1&&sh<.25)sky.lerp(dawnC,.5*(1-Math.abs(sh-.07)/.18));S.background=sky;S.fog.color.copy(sky);S.fog.far=mix(130,330,day);U.hor.value.copy(sky);U.top.value.copy(tNight).lerp(tDay,day);U.sd.value.set(Math.cos(ang),sh,.33);U.night.value=1-day;U.t.value=el;dome.position.copy(cam.position);if((envT-=dt)<=0){envT=1.5;cCam.update(R,skyS);}
+skyColor.copy(nightC).lerp(dayC,day);if(sh>-.1&&sh<.25)skyColor.lerp(dawnC,.5*(1-Math.abs(sh-.07)/.18));S.background=skyColor;S.fog.color.copy(skyColor);S.fog.far=mix(130,330,day);U.hor.value.copy(skyColor);U.top.value.copy(tNight).lerp(tDay,day);U.sd.value.set(Math.cos(ang),sh,.33);U.night.value=1-day;U.t.value=el;dome.position.copy(cam.position);if((envT-=dt)<=0){envT=1.5;cCam.update(R,skyS);}
 tl.intensity=1.2+Math.sin(el*30)*.2+Math.sin(el*13)*.15;$('ck').textContent='Day '+((SV.days||0)+1)+' · '+String(Math.floor(T)).padStart(2,'0')+':'+String(Math.floor(T%1*60)).padStart(2,'0');
 // torch
 P.swing=Math.max(0,P.swing-dt*3);torch.rotation.set(-P.swing*1.1,0,P.swing*.5);torch.position.y=-.42+Math.sin(bob)*.012;
@@ -262,7 +266,7 @@ const vx=P.x-z.x,vz=P.z-z.z,d=Math.hypot(vx,vz);z.cd-=dt;
 if(d>1.5){const nx=z.x+vx/d*2.2*dt,nz=z.z+vz/d*2.2*dt;if(H(nx,nz)>-.2){const q=blockXZ(nx,nz,.6);z.x=q[0];z.z=q[1];}}else if(z.cd<=0){z.cd=1;hurt(shel.some(s=>Math.hypot(s.x-P.x,s.z-P.z)<2.8)?5:10);}
 z.g.position.set(z.x,H(z.x,z.z),z.z);z.g.rotation.y=Math.atan2(vx,vz);z.g.rotation.z=Math.sin(el*5+z.ph)*.06;}
 $('zc').textContent=zs.length;}
-if(started){stepBoat(dt);stepSky(dt);stepFriend(dt);stepAdmin(dt);drawMap();skyMark();stepCity(dt);stepMP(dt);stepStory(dt);stepFx(dt);}
+if(started){stepBoat(dt);stepSky(dt);stepShip2(dt);stepFriend(dt);stepAdmin(dt);drawMap();skyMark();skyMark2();stepCity(dt);stepMP(dt);stepStory(dt);stepFx(dt);}
 if(started&&!pcar&&!skyOn&&(firing||(keys.Space&&!fly)))attack();
 gunG.rotation.x=-P.swing*(WP[eq].range<5?1.1:.12);gunG.position.z=-.55+(WP[eq].range<5?0:P.swing*.08);mf.intensity*=.8;
 if(snow){const a=snow.geometry.attributes.position,q=a.array;for(let i=0;i<q.length;i+=3){q[i+1]-=dt*1.8;q[i]+=Math.sin(el+i)*dt*.3;if(q[i+1]<-8)q[i+1]+=30;}a.needsUpdate=true;snow.position.set(P.x,cam.position.y,P.z);xl.forEach((m,i)=>m.emissiveIntensity=.5+.6*Math.sin(el*3+i));}
@@ -594,7 +598,7 @@ const arm=sx=>{const q2=new THREE.Group();q2.position.set(sx,1.43,0);g.add(q2);c
 g.userData={lL:leg(-.12),lR:leg(.12),aL:arm(-.33),aR:arm(.33)};g.scale.setScalar(kid?.72:.92+r()*.2);}
 try{NP.forEach(dressNpc);}catch(e){console.error('npc',e);}
 // ===== SKY SHIP "AURORA" + STORY =====
-const WX=10,WZ=-55,sky={x:WX,z:WZ,y:0,h:2.4,v:0,ud:0,st:0},skyG=new THREE.Group(),skyEnv=new THREE.Group(),skyRig=new THREE.Group(),skyObs={x:WX,z:WZ,r:5.5},skyLamps=[];let skyOn=false,skyFixed=false,skyInfl=0,skyAlt=0,skyProp,skyBeacon,skyL;
+const WX=10,WZ=-55,sky={x:WX,z:WZ,y:0,h:2.4,v:0,ud:0,st:0},skyObs={x:WX,z:WZ,r:5.5},skyLamps=[];let skyG=new THREE.Group(),skyEnv=new THREE.Group(),skyRig=new THREE.Group(),skyOn=false,skyFixed=false,skyInfl=0,skyAlt=0,skyProp,skyBeacon,skyL;
 obs.push(skyObs);
 (function(){const wd=M(0x8a5a2b,{roughness:.7}),wd2=M(0x6b4220,{roughness:.8}),br=M(0xc9a227,{metalness:.9,roughness:.3}),dk=M(0x222428,{metalness:.5,roughness:.5}),gl=M(0x9fd4e8,{emissive:0x335566,transparent:true,opacity:.55,roughness:.1}),ropeM=M(0x3a2a1a),
 pm=(geo,mat,x,y,z,par)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;(par||skyG).add(m);return m;},bx=(w,h,d)=>new THREE.BoxGeometry(w,h,d),cy=(a,b,hh,s)=>new THREE.CylinderGeometry(a,b,hh,s||10);
@@ -620,7 +624,7 @@ S.add(skyG);
 function skyPose(t){skyEnv.scale.set(1,.2+.8*t,1);skyEnv.position.set(4*(1-t),1+9.5*t,-7*(1-t));skyEnv.rotation.z=.5*(1-t);skyRig.visible=t>.6;}
 const gRef=()=>H(WX,WZ);
 function skyE(){if(skyOn){const g=Math.max(H(sky.x,sky.z),0);if(sky.y-g>18){toast('Descend below 18 m (C or drag down) to climb down');return true;}const px=sky.x-Math.cos(sky.h)*7,pz=sky.z+Math.sin(sky.h)*7;if(H(px,pz)<.3){toast('Land over solid ground to climb down');return true;}P.x=px;P.z=pz;skyOn=false;sky.v=0;toast('Climbed down the rope ladder');return true;}
-if(Math.hypot(P.x-sky.x,P.z-sky.z)>14||boatOn||pcar||fly)return false;
+shipPick();if(Math.hypot(P.x-sky.x,P.z-sky.z)>14||boatOn||pcar||fly)return false;
 if(!skyFixed){if(!SV.admin&&(P.w<25||P.s<12))toast('Repair the Aurora: 25 wood + 12 stone ('+P.w+'/25 \u00b7 '+P.s+'/12)');else{if(!SV.admin){P.w-=25;P.s-=12;}skyFixed=true;SV.sky=1;save();hud();toast('\ud83d\udee0\ufe0f Repairing the Aurora\u2026');}return true;}
 if(skyInfl<1){toast('The balloon is still inflating\u2026');return true;}
 skyOn=true;toast('\u2708\ufe0f Aboard the Aurora! W/S throttle \u00b7 A/D turn \u00b7 Space up \u00b7 C down \u00b7 E land');return true;}
@@ -637,6 +641,26 @@ const w=1-skyInfl;skyG.position.set(sky.x,sky.y,sky.z);skyG.rotation.set(-(skyOn
 skyProp.rotation.z+=dt*(skyFixed?8+Math.abs(sky.v)*1.2:0);const n=dayV<.45;skyLamps.forEach(m=>m.emissiveIntensity=n?2.5:.3);skyL.intensity=n&&skyFixed?1.6:0;skyBeacon.visible=!skyFixed&&Math.sin(el*5)>0;}
 function skyMark(){if(!(skyFixed||(SV.days||0)>=2))return;const x=mx2,R=70,dx=sky.x-P.x,dz=sky.z-P.z,d=Math.hypot(dx,dz);let a=65+dx/R*65,b=65+dz/R*65;if(d>R*.85){a=65+dx/d*52;b=65+dz/d*52;}x.font='14px sans-serif';x.textAlign='center';x.fillText(skyFixed?'\ud83c\udf88':'\ud83d\udca5',a,b+5);}
 if(SV.sky){skyFixed=true;skyInfl=1;sky.y=gRef()+6;const i=obs.indexOf(skyObs);if(i>=0)obs.splice(i,1);}
+
+// ----- second sky ship "Skylark", moored on the spawn beach (already repaired)
+let oth=null;
+(function(){const L0=[];skyG.traverse(o=>L0.push(o));const G2=skyG.clone(true),L1=[];G2.traverse(o=>L1.push(o));const f=o=>L1[L0.indexOf(o)];
+const st2=cvs(256,16,x=>{for(let i=0;i<16;i++){x.fillStyle=i%2?'#f3e9d2':'#1f6fbf';x.fillRect(i*16,0,16,16);}});
+f(skyEnv).children[0].material=M(0xffffff,{map:st2,roughness:.55});
+const bd2=cvs(256,64,x=>{x.fillStyle='#16406b';x.fillRect(0,0,256,64);x.fillStyle='#e8c660';x.font='bold 40px serif';x.textAlign='center';x.textBaseline='middle';x.fillText('SKYLARK',128,34);});
+G2.traverse(o=>{if(o.isMesh&&o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width===3)o.material=new THREE.MeshStandardMaterial({map:bd2,roughness:.7});});
+let px=-16,pz=76,ok=false;
+for(let r=0;r<45&&!ok;r+=3)for(let a=0;a<12&&!ok;a++){const x=-16+Math.cos(a*.5236)*r,z=76+Math.sin(a*.5236)*r,h=H(x,z);
+if(h>.8&&h<4&&Math.hypot(x-P.x,z-P.z)>9&&Math.hypot(x-bp.x,z-bp.z)>14&&obs.every(o=>!(o.r>0)||Math.hypot(o.x-x,o.z-z)>o.r+7)){px=x;pz=z;ok=true;}}
+oth={G:G2,Env:f(skyEnv),Rig:f(skyRig),Prop:f(skyProp),Bc:f(skyBeacon),L:f(skyL),x:px,z:pz,y:Math.max(H(px,pz),0)+6,h:0,fixed:true,infl:1};
+oth.Bc.visible=false;oth.L.intensity=0;oth.L.visible=false;S.add(G2);G2.position.set(px,oth.y,pz);})();
+function swapShip(){const cur={G:skyG,Env:skyEnv,Rig:skyRig,Prop:skyProp,Bc:skyBeacon,L:skyL,x:sky.x,y:sky.y,z:sky.z,h:sky.h,fixed:skyFixed,infl:skyInfl},o=oth;
+skyG=o.G;skyEnv=o.Env;skyRig=o.Rig;skyProp=o.Prop;skyBeacon=o.Bc;skyL=o.L;sky.x=o.x;sky.y=o.y;sky.z=o.z;sky.h=o.h;sky.v=0;sky.ud=0;sky.st=0;skyFixed=o.fixed;skyInfl=o.infl;oth=cur;}
+function shipPick(){if(skyOn||boatOn||pcar||fly||!oth)return;const d2=Math.hypot(P.x-oth.x,P.z-oth.z);if(d2<14&&d2<Math.hypot(P.x-sky.x,P.z-sky.z))swapShip();}
+function stepShip2(dt){if(!oth)return;skyL.visible=true;oth.L.visible=false;const o=oth;
+if(started&&Math.hypot(P.x-o.x,P.z-o.z)<45)beat('sky2','Rio: Another airship, moored right on the beach! Walk up and press E to fly her.');
+if(!(o.fixed&&o.infl>=1))return;o.G.position.set(o.x,o.y+Math.sin(el*1.1+o.x)*.25,o.z);o.G.rotation.set(0,o.h,Math.sin(el*.8+o.z)*.02,'YXZ');o.Prop.rotation.z+=dt*1.5;}
+function skyMark2(){if(!oth||!(oth.fixed||(SV.days||0)>=2))return;const x=mx2,R=70,dx=oth.x-P.x,dz=oth.z-P.z,d=Math.hypot(dx,dz);let a=65+dx/R*65,b=65+dz/R*65;if(d>R*.85){a=65+dx/d*52;b=65+dz/d*52;}x.font='14px sans-serif';x.textAlign='center';x.fillText(oth.fixed?'🎈':'💥',a,b+5);}
 // ----- story
 const PG=[['\ud83c\udf29\ufe0f','THE AURORA INCIDENT','2049. The research airship AURORA crosses the Emerald Sea with a sealed core of RED MIST \u2014 a bio-energy that wakes the dead after dark.'],
 ['\ud83d\udca5','THE STORM','A freak storm tears the airship apart. You and Rio, the ship\u2019s only two engineers, are thrown into the sea as the Aurora falls toward a nameless island.'],
@@ -668,5 +692,12 @@ function play(){vol();if(on)a.play().catch(()=>{});else a.pause();}
 b.onclick=e=>{e.stopPropagation();on=!on;try{localStorage.setItem('si3m',on?'1':'0')}catch(_){}ui();play();};
 ['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>{if(a.paused&&on)play();},{passive:true}));
 setInterval(vol,500);ui();document.body.appendChild(b);document.addEventListener('visibilitychange',()=>{if(document.hidden)a.pause();else if(on)play();});})();
+</script>
+<script>
+(function(){const U=document.getElementById('bU'),D=document.getElementById('bD');if(!U||!D)return;
+const hold=(b,k)=>{const on=e=>{e.preventDefault();e.stopPropagation();keys[k]=1;},off=e=>{e.preventDefault();e.stopPropagation();keys[k]=0;};
+b.addEventListener('touchstart',on,{passive:false});b.addEventListener('touchend',off,{passive:false});b.addEventListener('touchcancel',off,{passive:false});};
+hold(U,'Space');hold(D,'KeyC');
+setInterval(()=>{const s=(typeof skyOn!=='undefined'&&skyOn)?'inline-block':'none';U.style.display=D.style.display=s;},250);})();
 </script>
 </body></html>
