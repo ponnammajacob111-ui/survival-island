@@ -12,9 +12,32 @@ const FILES = {
   '/music.mp3': ['music.mp3', 'audio/mpeg']
 };
 
+// Same-origin copies of the 3D libraries (fetched once from public CDNs and cached), so phones whose network blocks CDNs can still play
+const CDN = 'https://cdn.jsdelivr.net/npm/three@0.128.0/', UNP = 'https://unpkg.com/three@0.128.0/';
+const LIBS = { 'three.min.js': ['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', CDN + 'build/three.min.js', UNP + 'build/three.min.js'] };
+for (const [n, p] of [['CopyShader.js', 'shaders/'], ['LuminosityHighPassShader.js', 'shaders/'], ['EffectComposer.js', 'postprocessing/'], ['MaskPass.js', 'postprocessing/'], ['RenderPass.js', 'postprocessing/'], ['ShaderPass.js', 'postprocessing/'], ['UnrealBloomPass.js', 'postprocessing/']]) LIBS[n] = [CDN + 'examples/js/' + p + n, UNP + 'examples/js/' + p + n];
+const libCache = new Map();
+async function getLib(name) {
+  if (libCache.has(name)) return libCache.get(name);
+  for (const u of LIBS[name] || []) {
+    try { const r = await fetch(u); if (r.ok) { const b = Buffer.from(await r.arrayBuffer()); if (b.length > 500) { libCache.set(name, b); return b; } } } catch (e) {}
+  }
+  return null;
+}
+
 const server = http.createServer((req, res) => {
   const u = req.url.split('?')[0];
   if (u === '/health') { res.writeHead(200); return res.end('ok'); }
+  if (u.startsWith('/libs/')) {
+    const n = u.slice(6);
+    if (!LIBS[n]) { res.writeHead(404); return res.end('Not found'); }
+    getLib(n).then((b) => {
+      if (!b) { res.writeHead(502); return res.end('library unavailable'); }
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=604800', 'X-Content-Type-Options': 'nosniff' });
+      res.end(b);
+    });
+    return;
+  }
   const f = FILES[u];
   if (!f) { res.writeHead(404); return res.end('Not found'); }
   fs.readFile(path.join(__dirname, f[0]), (err, data) => {
@@ -100,4 +123,7 @@ setInterval(() => {
   }
 }, 30000);
 
-server.listen(PORT, () => console.log(`Survival Island 3D server running: http://localhost:${PORT}`));
+server.listen(PORT, () => {
+  Object.keys(LIBS).forEach((n) => getLib(n));
+  console.log(`Survival Island 3D server running: http://localhost:${PORT}`);
+});

@@ -75,19 +75,36 @@ ws.onclose=()=>setTimeout(connect,2000);}
 setInterval(()=>{if(dirty&&ws&&ws.readyState===1){ws.send(JSON.stringify({t:'p',d:mine}));dirty=false;}},80);
 window.__standalone=1;window.claude={use:async n=>n==='room'?shim:null};connect();})();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/MaskPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="libs/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
+<script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>')</script>
+<script>window.THREE||document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js"><\/script>')</script>
+<script src="libs/CopyShader.js"></script>
+<script>window.THREE&&THREE.CopyShader||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"><\/script>')</script>
+<script>window.THREE&&THREE.CopyShader||document.write('<script src="https://unpkg.com/three@0.128.0/examples/js/shaders/CopyShader.js"><\/script>')</script>
+<script src="libs/LuminosityHighPassShader.js"></script>
+<script>window.THREE&&THREE.LuminosityHighPassShader||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"><\/script>')</script>
+<script>window.THREE&&THREE.LuminosityHighPassShader||document.write('<script src="https://unpkg.com/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"><\/script>')</script>
+<script src="libs/EffectComposer.js"></script>
+<script>window.THREE&&THREE.EffectComposer||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"><\/script>')</script>
+<script>window.THREE&&THREE.EffectComposer||document.write('<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/EffectComposer.js"><\/script>')</script>
+<script src="libs/MaskPass.js"></script>
+<script>window.THREE&&THREE.MaskPass||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/MaskPass.js"><\/script>')</script>
+<script>window.THREE&&THREE.MaskPass||document.write('<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/MaskPass.js"><\/script>')</script>
+<script src="libs/RenderPass.js"></script>
+<script>window.THREE&&THREE.RenderPass||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"><\/script>')</script>
+<script>window.THREE&&THREE.RenderPass||document.write('<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/RenderPass.js"><\/script>')</script>
+<script src="libs/ShaderPass.js"></script>
+<script>window.THREE&&THREE.ShaderPass||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"><\/script>')</script>
+<script>window.THREE&&THREE.ShaderPass||document.write('<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/ShaderPass.js"><\/script>')</script>
+<script src="libs/UnrealBloomPass.js"></script>
+<script>window.THREE&&THREE.UnrealBloomPass||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"><\/script>')</script>
+<script>window.THREE&&THREE.UnrealBloomPass||document.write('<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"><\/script>')</script>
 <script>
-(function(){let c;try{c=document.createElement('canvas');c=c.getContext('webgl2')||c.getContext('webgl');}catch(_){}
-if(window.THREE&&c)return;const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#06121c;color:#fff;text-align:center;padding:24px;font-family:sans-serif';
-d.innerHTML='<div><h2>\u26a0\ufe0f Could not start the game</h2><p>Your browser may not support WebGL, or the 3D library failed to load. Check your internet connection and try Chrome or Safari.</p><button onclick="location.reload()" style="padding:12px 24px;border-radius:10px;border:0;font-size:16px">Reload</button></div>';
-addEventListener('DOMContentLoaded',()=>document.body.appendChild(d));if(document.body)document.body.appendChild(d);})();
+(function(){var gl=null,msg='';try{var c=document.createElement('canvas');gl=c.getContext('webgl2')||c.getContext('webgl')||c.getContext('experimental-webgl');}catch(e){msg=String(e&&e.message||e);}
+var okT=!!window.THREE,okG=!!gl;if(okT&&okG)return;var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#06121c;color:#fff;text-align:center;padding:24px;font-family:sans-serif';
+d.innerHTML='<div><h2>\u26a0\ufe0f Could not start the game</h2><p>'+(okT?'':'The 3D library could not be downloaded (your network may be blocking it). ')+(okG?'':'Your browser says WebGL is not available. ')+'</p><p style="font-size:12px;color:#9ab">3D library: '+(okT?'OK':'MISSING')+' \u00b7 WebGL: '+(okG?'OK':'UNAVAILABLE')+(msg?' \u00b7 '+msg:'')+'<br>'+navigator.userAgent.slice(0,100)+'</p><button onclick="location.reload()" style="padding:12px 24px;border-radius:10px;border:0;font-size:16px">Reload</button></div>';
+document.body.appendChild(d);})();
 </script>
 <script>
 const $=i=>document.getElementById(i),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
@@ -96,7 +113,7 @@ function H(x,z){const r=Math.hypot(x,z),f=Math.max(0,1-r/115);
 let h=-4+13*Math.pow(f,.75)+f*(Math.sin(x*.07)*Math.cos(z*.06)*2.2+Math.sin(x*.19+z*.13)*.6);
 h+=26*Math.exp(-((x-38)**2+(z+35)**2)/260)+18*Math.exp(-((x+45)**2+(z-30)**2)/300);return Math.max(h,Hb(x,z),Hc(x,z));}
 const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,700);S.add(cam);
-const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(innerWidth,innerHeight);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;document.body.prepend(R.domElement);
+let R;try{R=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch(e){R=new THREE.WebGLRenderer({antialias:false});}R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(innerWidth,innerHeight);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;document.body.prepend(R.domElement);
 S.fog=new THREE.Fog(0x8ecff0,60,280);
 const hemi=new THREE.HemisphereLight(0xcfe9ff,0x3a5a2a,.7),sun=new THREE.DirectionalLight(0xfff0d0,1.2);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.05;const sc=sun.shadow.camera;sc.left=sc.bottom=-60;sc.right=sc.top=60;sc.far=220;S.add(hemi,sun,sun.target);
