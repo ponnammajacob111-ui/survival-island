@@ -28,6 +28,13 @@ async function getLib(name) {
 const server = http.createServer((req, res) => {
   const u = req.url.split('?')[0];
   if (u === '/health') { res.writeHead(200); return res.end('ok'); }
+  if (u === '/api/rooms') {
+    const list = [];
+    for (const [name, R] of rooms) list.push({ room: name, count: R.size, max: MAX_PLAYERS });
+    list.sort((a, b) => b.count - a.count || a.room.localeCompare(b.room));
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    return res.end(JSON.stringify({ rooms: list, max: MAX_PLAYERS }));
+  }
   if (u.startsWith('/libs/')) {
     const n = u.slice(6);
     if (!LIBS[n]) { res.writeHead(404); return res.end('Not found'); }
@@ -49,8 +56,17 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
 const rooms = new Map(); // room name -> Map(id -> ws)
+const roomChat = new Map(); // room name -> [{ id, n, t, i }]
+const roomShelters = new Map(); // room name -> [{ id, x, y, z, ry, by }]
 let nextId = 1;
 const ipCount = new Map();
+
+function broadcastRoom(room, payload) {
+  const R = rooms.get(room);
+  if (!R) return;
+  const raw = JSON.stringify(payload);
+  for (const ws of R.values()) if (ws.readyState === 1) ws.send(raw);
+}
 
 const num = (v, lim = 5000) => (typeof v === 'number' && isFinite(v) ? Math.max(-lim, Math.min(lim, v)) : undefined);
 function clean(d) {
@@ -75,31 +91,72 @@ wss.on('connection', (ws, req) => {
   ipCount.set(ip, (ipCount.get(ip) || 0) + 1);
   ws.on('close', () => { const c = (ipCount.get(ip) || 1) - 1; if (c <= 0) ipCount.delete(ip); else ipCount.set(ip, c); });
   if (!rooms.has(room)) rooms.set(room, new Map());
+  if (!roomChat.has(room)) roomChat.set(room, []);
+  if (!roomShelters.has(room)) roomShelters.set(room, []);
   const R = rooms.get(room);
-  if (R.size >= MAX_PLAYERS) { ws.send(JSON.stringify({ t: 'full' })); return ws.close(); }
+  const chatHist = roomChat.get(room);
+  const shelList = roomShelters.get(room);
+  if (R.size >= MAX_PLAYERS) { ws.send(JSON.stringify({ t: 'full', room })); return ws.close(); }
 
   const id = 'p' + nextId++;
-  ws.id = id; ws.room = room; ws.state = {}; ws.alive = true; ws.count = 0;
+  ws.id = id; ws.room = room; ws.state = {}; ws.alive = true; ws.count = 0; ws.announced = false;
   R.set(id, ws);
-  ws.send(JSON.stringify({ t: 'hello', id }));
+  ws.send(JSON.stringify({ t: 'hello', id, room, max: MAX_PLAYERS, count: R.size, chat: chatHist.slice(-12), shelters: shelList }));
   console.log(`+ ${id} joined "${room}" (${R.size} players)`);
 
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', (raw) => {
     if (++ws.count > 60) return; // simple flood guard (reset every second)
     let m; try { m = JSON.parse(raw); } catch { return; }
-    if (m && m.t === 'p') {
+    if (!m) return;
+    if (m.t === 'p') {
       const st = clean(m.d);
       if (st.ch && (!ws.state.ch || st.ch.i !== ws.state.ch.i)) { // chat rate limit: 1 message / 0.8 s
         const now = Date.now();
-        if (now - (ws.lastChat || 0) < 800) { if (ws.state.ch) st.ch = ws.state.ch; else delete st.ch; } else ws.lastChat = now;
+        if (now - (ws.lastChat || 0) < 800) { if (ws.state.ch) st.ch = ws.state.ch; else delete st.ch; }
+        else {
+          ws.lastChat = now;
+          chatHist.push({ id, n: st.n || ws.state.n || 'Player', t: st.ch.t, i: st.ch.i });
+          if (chatHist.length > 20) chatHist.shift();
+        }
+      }
+      if (!ws.announced && st.n) {
+        ws.announced = true;
+        broadcastRoom(room, { t: 'ev', k: 'join', id, n: st.n });
       }
       ws.state = st;
+    } else if (m.t === 'build') {
+      const x = num(m.x, 1200), y = num(m.y, 120), z = num(m.z, 1200), ry = num(m.ry, 10);
+      if (x === undefined || y === undefined || z === undefined || ry === undefined) return;
+      const now = Date.now();
+      if (now - (ws.lastBuild || 0) < 1000) return;
+      ws.lastBuild = now;
+      if (shelList.some(s => Math.hypot(s.x - x, s.z - z) < 2.5)) return;
+      const sh = { id: 'sh' + now + '_' + id, x: +x.toFixed(1), y: +y.toFixed(2), z: +z.toFixed(1), ry: +ry.toFixed(3), by: ws.state.n || 'Player' };
+      shelList.push(sh);
+      if (shelList.length > 40) shelList.shift();
+      broadcastRoom(room, { t: 'ev', k: 'build', sh });
+    } else if (m.t === 'emote' && typeof m.e === 'string') {
+      const now = Date.now();
+      if (now - (ws.lastEmote || 0) < 900) return;
+      ws.lastEmote = now;
+      const allowed = ['Wave', 'Help!', 'Build here', 'Sail!', 'Bermuda!', 'Fish here', 'Loot!', 'Follow me', 'Danger!'];
+      const e = allowed.includes(m.e) ? m.e : '';
+      if (!e) return;
+      broadcastRoom(room, { t: 'ev', k: 'emote', id, n: ws.state.n || 'Player', e });
+    } else if (m.t === 'flare') {
+      const x = num(m.x, 1200), y = num(m.y, 200), z = num(m.z, 1200);
+      if (x === undefined || y === undefined || z === undefined) return;
+      const now = Date.now();
+      if (now - (ws.lastFlare || 0) < 2500) return;
+      ws.lastFlare = now;
+      broadcastRoom(room, { t: 'ev', k: 'flare', id, n: ws.state.n || 'Player', x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1) });
     }
   });
   ws.on('close', () => {
     R.delete(id);
-    if (!R.size) rooms.delete(room);
+    if (ws.announced) broadcastRoom(room, { t: 'ev', k: 'leave', id, n: ws.state.n || 'Player' });
+    if (!R.size) { rooms.delete(room); roomChat.delete(room); roomShelters.delete(room); }
     console.log(`- ${id} left "${room}"`);
   });
   ws.on('error', () => {});
@@ -123,7 +180,7 @@ setInterval(() => {
   }
 }, 30000);
 
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
   Object.keys(LIBS).forEach((n) => getLib(n));
-  console.log(`Survival Island 3D server running: http://localhost:${PORT}`);
+  console.log(`Survival Island 3D server running: http://0.0.0.0:${PORT}`);
 });
