@@ -1,0 +1,93 @@
+name: Build Android APK (Capacitor)
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Optional published backend URL for online multiplayer & AI Coach (leave blank for offline-only APK)'
+        required: false
+        default: ''
+  push:
+    branches:
+      - main
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Java 21 (for Android Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps && npm install @capacitor/android@^9.2.1 --legacy-peer-deps
+
+      - name: Build bundled web game (dist/)
+        env:
+          VITE_API_BASE_URL: ${{ github.event.inputs.api_base_url || vars.VITE_API_BASE_URL || '' }}
+        run: npm run build
+
+      - name: Generate native Android project via Capacitor
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Configure landscape orientation & app launcher icon
+        run: |
+          node -e '
+            const fs = require("fs");
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            if (fs.existsSync(manifestPath)) {
+              let xml = fs.readFileSync(manifestPath, "utf8");
+              if (!xml.includes("android:screenOrientation")) {
+                xml = xml.replace(
+                  /(<activity[^>]*android:name="\.MainActivity")/,
+                  "$1\n            android:screenOrientation=\"sensorLandscape\""
+                );
+              }
+              fs.writeFileSync(manifestPath, xml);
+            }
+          '
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          if [ -f "public/pwa-512x512.png" ]; then
+            for dir_size in "mipmap-mdpi:48" "mipmap-hdpi:72" "mipmap-xhdpi:96" "mipmap-xxhdpi:144" "mipmap-xxxhdpi:192"; do
+              dir="${dir_size%%:*}"
+              sz="${dir_size##*:}"
+              target="android/app/src/main/res/${dir}"
+              mkdir -p "$target"
+              convert public/pwa-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher.png"
+              convert public/pwa-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher_round.png"
+            done
+            if [ -f "public/pwa-maskable-512x512.png" ]; then
+              for dir_size in "mipmap-mdpi:108" "mipmap-hdpi:162" "mipmap-xhdpi:216" "mipmap-xxhdpi:324" "mipmap-xxxhdpi:432"; do
+                dir="${dir_size%%:*}"
+                sz="${dir_size##*:}"
+                target="android/app/src/main/res/${dir}"
+                mkdir -p "$target"
+                convert public/pwa-maskable-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher_foreground.png"
+              done
+            fi
+          fi
+
+      - name: Compile Android APK
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VFX-Football-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
